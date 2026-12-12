@@ -28,11 +28,14 @@ def check_entry(text: str) -> str | None:
     """Return an error message if the entry fails the gate, else None.
 
     Gate: non-empty and not only whitespace, at most 140 characters,
-    no leading or trailing whitespace, exactly one line, and no
-    links or list markers.
+    no leading or trailing whitespace, exactly one line, plain ASCII
+    (English letters and basic punctuation), and no links or lists.
     """
     if not text:
         return "entry is empty"
+    if not text.isascii():
+        bad = sorted({ch for ch in text if not ch.isascii()})
+        return f"entry is not plain ASCII; offending character(s): {bad!r}"
     if not text.strip():
         return "entry is only whitespace"
     if len(text) > 140:
@@ -66,10 +69,17 @@ def main() -> int:
     # to the same text, so a silent write failure cannot pass.
     with open(path, "rb") as f:
         written = f.read()
-    if written.decode("utf-8") != text:
-        print("written bytes do not match the entry", file=sys.stderr)
+    # ASCII entry => byte length must equal character count exactly;
+    # this also catches a stray trailing newline sneaking in.
+    expected_bytes = len(text.encode("utf-8"))
+    if len(written) != expected_bytes or written.decode("utf-8") != text:
+        print(
+            f"written bytes ({len(written)}) do not match the entry "
+            f"({expected_bytes} bytes expected, no trailing newline)",
+            file=sys.stderr,
+        )
         return 1
-    print(f"wrote {len(text)} characters to {path}")
+    print(f"wrote {len(text)} characters ({len(written)} bytes) to {path}")
     return 0
 
 
